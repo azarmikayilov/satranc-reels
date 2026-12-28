@@ -1,0 +1,120 @@
+name: Gündəlik şahmat videoları
+
+on:
+  schedule:
+    - cron: "17 2 * * *"        # hər gün 06:17 (Bakı)
+  workflow_dispatch:
+    inputs:
+      eded:
+        description: Neçə video?
+        default: "3"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: videolar
+  cancel-in-progress: false
+
+jobs:
+  sec:
+    name: Tapmacaları seç
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      siyahi: ${{ steps.p.outputs.siyahi }}
+      tarix: ${{ steps.p.outputs.tarix }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - run: pip install -r requirements.txt
+      - name: İlk dəfə Lichess bazasından seçim
+        run: |
+          if [ ! -f data/puzzles.csv ]; then
+            python tools/select_puzzles.py
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/puzzles.csv
+            git commit -m "Tapmaca siyahısı"
+            git pull --rebase
+            git push
+          fi
+      - id: p
+        env:
+          EDED: ${{ inputs.eded || '3' }}
+        run: |
+          echo "siyahi=$(python tools/pool.py pick "$EDED")" >> "$GITHUB_OUTPUT"
+          echo "tarix=$(TZ=Asia/Baku date +%F)" >> "$GITHUB_OUTPUT"
+
+  render:
+    name: Video ${{ matrix.v.no }}
+    needs: sec
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        v: ${{ fromJSON(needs.sec.outputs.siyahi) }}
+    env:
+      PID: ${{ matrix.v.id }}
+      AD: ${{ needs.sec.outputs.tarix }}_${{ matrix.v.no }}_${{ matrix.v.id }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ github.ref_name }}" }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@v7
+        with: { node-version: "22" }
+      - name: Quraşdırma
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -r requirements.txt
+          npm ci
+          if ! command -v google-chrome; then
+            npx playwright-core install --with-deps chromium
+            echo "CHROME=$(node -e "console.log(require('playwright-core').chromium.executablePath())")" >> "$GITHUB_ENV"
+          fi
+      - run: python src/make_video.py --id "$PID" --name "$AD" --out out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.AD }}
+          path: out/
+          retention-days: 3
+          if-no-files-found: error
+
+  paylas:
+    name: Release-ə yüklə
+    needs: [sec, render]
+    if: ${{ !cancelled() && needs.sec.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ github.ref_name }}" }
+      - uses: actions/download-artifact@v8
+        with: { path: out, merge-multiple: true }
+      - name: Release və istifadə olunanların qeydi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.sec.outputs.tarix }}
+          SIYAHI: ${{ needs.sec.outputs.siyahi }}
+        run: |
+          shopt -s nullglob
+          v=(out/*.mp4)
+          if [ ${#v[@]} -eq 0 ]; then echo "Hazır video yoxdur"; exit 1; fi
+          { echo "Hazır mətnlər (Instagram üçün):"; for f in out/*.txt; do echo; echo "### $(basename "$f" .txt)"; echo '```'; cat "$f"; echo '```'; done; } > notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release view "$TAG" --json body --jq .body > old.md; cat old.md notes.md > all.md
+            gh release edit "$TAG" --notes-file all.md
+          else
+            gh release create "$TAG" --title "Videolar $TAG" --notes-file notes.md
+          fi
+          gh release upload "$TAG" out/*.mp4 --clobber
+          # uğursuz tapmaca da qeyd olunur ki, növbəti günləri tutmasın
+          mapfile -t ids < <(jq -r '.[].id' <<< "$SIYAHI")
+          python3 tools/pool.py mark "${ids[@]}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/used.json
+          git diff --cached --quiet || { git commit -m "İstifadə olundu: ${ids[*]}"; git pull --rebase; git push; }
