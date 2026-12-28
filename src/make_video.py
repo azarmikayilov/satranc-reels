@@ -33,8 +33,9 @@ def make(pid, fen, moves, rating, url='', out='out', stills=None, name=None):
     run('ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', os.path.join(d, 'list.txt'), '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy',
         '-af', 'aresample=192000,alimiter=limit=0.75:level=false,aresample=48000', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', mp4)
     # 4) son kontrol
-    v = run('ffprobe', '-v', 'error', '-count_packets', '-select_streams', 'v', '-show_entries', 'stream=codec_name,width,height,nb_read_packets', '-of', 'csv=p=0', mp4, capture_output=True, text=True).stdout.strip()
-    if v != f'h264,1080,1920,{N}': raise SystemExit(f'VIDEO HATASI {pid}: {v}, beklenen {N} kare')
+    r = run('ffprobe', '-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name,width,height,nb_read_packets', '-of', 'json', mp4, capture_output=True, text=True).stdout
+    st = json.loads(r)['streams'][0]; got = (st['codec_name'], int(st['width']), int(st['height']), int(st['nb_read_packets']))
+    if got != ('h264', 1080, 1920, N): raise SystemExit(f'VIDEO HATASI {pid}: {got}, beklenen {N} kare')
     side = 'Beyaz' if p['whiteToSolve'] else 'Siyah'
     q = f'{p["n"]} hamlede mat' if p['mate'] else 'Kazandıran hamleyi bul'
     with open(os.path.join(out, base + '.txt'), 'w', encoding='utf-8') as f:
@@ -51,4 +52,8 @@ if __name__ == '__main__':
         r = next((r for r in pool.rows() if r['id'] == o.id), None)
         if not r: raise SystemExit('Havuzda yok: ' + o.id)
         o.fen, o.moves, o.rating = r['fen'], r['moves'], r['rating']
-    make(o.id, o.fen, o.moves, o.rating, out=o.out, stills=o.stills, name=o.name)
+    try: make(o.id, o.fen, o.moves, o.rating, out=o.out, stills=o.stills, name=o.name)
+    except (Exception, SystemExit) as e:
+        if os.environ.get('GITHUB_ACTIONS'):      # xeta sebebi Actions sehifesinde aciq gorunsun
+            print('::error::' + f'{type(e).__name__}: {e}'.replace('%', '%25').replace('\r', '').replace('\n', '%0A')[:900], flush=True)
+        raise
