@@ -1,0 +1,11 @@
+{
+  "secim": {
+    "havuz": 3000,
+    "en_az_populerlik": 90,
+    "en_az_oynanma": 1000,
+    "en_az_hamle": 2,
+    "en_cok_hamle": 3,
+    "mat_orani": 0.7,
+    "puan_araliklari": [[1200, 2000, 0.90], [900, 1199, 0.05], [2001, 2300, 0.05]]
+  }
+}
