@@ -9,16 +9,17 @@ def tr(san):
 def material(b, side):
     return sum(VAL[p.symbol().lower()] * (1 if p.color == side else -1) for p in b.piece_map().values())
 
-def timeline(n, mate):
+def timeline(n, mate, think=7):
     """n = cozen tarafin hamle sayisi (1-3). Son hamle 'son darbe' olarak ayrilir."""
     mid = {1: [], 2: [[12.0, 12.65], [13.55, 14.1]],
            3: [[12.0, 12.6], [13.0, 13.5], [13.95, 14.5], [14.9, 15.4]]}[n]
     fin = {1: 12.3, 2: 15.0, 3: 16.0}[n]
+    d = think - 7; mid = [[round(x + d, 3) for x in m] for m in mid]; fin += d
     hit = fin + 1.15
-    return dict(open=2.0, quiz=4.0, stop=11.0, sol=12.0, fin=fin, drop=hit - .29, hit=hit, fall=hit + .35,
+    return dict(open=2.0, quiz=4.0, stop=11.0 + d, sol=12.0 + d, fin=fin, drop=hit - .29, hit=hit, fall=hit + .35,
                 close=fin + 2.15, end=round(fin + 5.0, 3), moves=[[2.75, 3.4], *mid, [fin, hit]])
 
-def build(pid, fen, moves, rating, url=''):
+def build(pid, fen, moves, rating, url='', style='3d', think=7):
     b = chess.Board(fen)
     if not b.is_valid(): raise ValueError('gecersiz FEN ' + pid)
     solver = not b.turn; ms = moves.split() if isinstance(moves, str) else moves
@@ -50,4 +51,4 @@ def build(pid, fen, moves, rating, url=''):
     n = len(ms) // 2
     return dict(id=pid, rating=int(rating), url=url, whiteToSolve=solver, mate=mate, n=n, head=head, king=start_king,
                 startCheck=start_check, finalKing=chess.square_name(b.king(not solver)), pieces=pieces, moves=out,
-                fens=fens, T=timeline(n, mate))
+                fens=fens, style=style, T=timeline(n, mate, think))

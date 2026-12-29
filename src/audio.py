@@ -4,7 +4,7 @@ from scipy.signal import butter,sosfilt,fftconvolve
 from scipy.io import wavfile
 P=json.load(open(sys.argv[1],encoding='utf-8'));T=P['T'];MATE=P['mate']
 SR=48000;N=int(SR*T['end']);rng=np.random.default_rng(3);L=np.zeros((N,2));
-MV=T['moves'];HIT=T['hit'];FALL=T['fall'];F=T['fin'];CL=T['close'];END=T['end']
+MV=T['moves'];HIT=T['hit'];FALL=T['fall'];F=T['fin'];CL=T['close'];END=T['end'];ST=int(T['stop'])
 def flt(x,f,k): return sosfilt(butter(2,f,k,fs=SR,output='sos'),x)
 def tt(d): return np.arange(int(d*SR))/SR
 def add(t,x,g=1,pan=0,rev=0):
@@ -26,7 +26,7 @@ def bell(f,d=2.2,dec=2.6):
 t=np.arange(N)/SR
 dr=sum(a*np.sin(2*np.pi*f*t+p) for f,a,p in[(55,.8,0),(55.35,.6,1),(82.4,.35,2),(110.3,.22,.5),(130.8,.13,1.2)])*(1+.18*np.sin(2*np.pi*.23*t))
 dr+=flt(rng.standard_normal(N),220,'low')*1.2
-env=np.interp(t,[0,.05,11,11.2,F-.1,HIT-.15,HIT-.02,HIT+.01,CL-.05,CL+.25,END-.8,END],[.6,1,1,.7,.9,1.5,0,.25,.3,.7,.6,0]);add(0,dr*env,.055)
+env=np.interp(t,[0,.05,ST,ST+.2,F-.1,HIT-.15,HIT-.02,HIT+.01,CL-.05,CL+.25,END-.8,END],[.6,1,1,.7,.9,1.5,0,.25,.3,.7,.6,0]);add(0,dr*env,.055)
 # kanca: vurus + kalp atisi
 add(.08,boom(),.62,rev=.3)
 for a in(.36,.70): add(a,boom(120,48,.5,9),.55); 
@@ -38,11 +38,11 @@ for i,(a,b) in enumerate(MV[:-1]):
 for a,b in MV[1:-1:2]: add(b,bell(659,1.2,4),.07,rev=.5)
 add(4.05,boom(110,45,.8,6),.45,rev=.2);add(3.8,whoosh(.35,600,5000,.8),.1)
 # geri sayim: once hafif nabiz, son 3 sn tik
-for s in range(4,8): add(s+.0,boom(70,50,.3,14),.26)
-for s in(8,9,10):
+for s in range(4,ST-3): add(s+.0,boom(70,50,.3,14),.26)
+for s in(ST-3,ST-2,ST-1):
     add(s,tick(1),.34,rev=.12);add(s,boom(85,50,.35,12),.36);add(s+.5,tick(0),.13)
-add(10.0,whoosh(1.0,500,6000,.96),.09)
-x=tt(.7);add(11.0,(np.sign(np.sin(2*np.pi*196*x))*.4+np.sin(2*np.pi*98*x))*np.exp(-x*6),.2,rev=.4);add(11.1,boom(),.4)
+add(ST-1.0,whoosh(1.0,500,6000,.96),.09)
+x=tt(.7);add(ST+0.0,(np.sign(np.sin(2*np.pi*196*x))*.4+np.sin(2*np.pi*98*x))*np.exp(-x*6),.2,rev=.4);add(ST+.1,boom(),.4)
 # son darbe: yukselis, sessizlik, carpma
 d=1.02;x=tt(d);f=160*2**(x/d*2.3);add(F+.05,(np.sin(2*np.pi*np.cumsum(f)/SR)*.5+np.sin(2*np.pi*np.cumsum(f*1.5)/SR)*.3)*(x/d)**2,.16,rev=.3);add(F,whoosh(1.1,400,8000,.95),.24)
 add(F+.02,boom(100,42,.7,6),.4);add(F+.24,boom(120,45,.7,6),.5)

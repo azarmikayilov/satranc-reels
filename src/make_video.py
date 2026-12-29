@@ -5,8 +5,10 @@ import prep, page
 ROOT = page.ROOT
 def run(*c, **k): return subprocess.run(c, cwd=ROOT, check=True, **k)
 
-def make(pid, fen, moves, rating, url='', out='out', stills=None, name=None):
-    p = prep.build(pid, fen, moves, rating, url)
+def make(pid, fen, moves, rating, url='', out='out', stills=None, name=None, style=None):
+    with open(os.path.join(ROOT, 'config.json'), encoding='utf-8') as f: g = json.load(f).get('gorunum', {})
+    n = len(moves.split()) // 2; style = style or g.get('stil', '3d')
+    p = prep.build(pid, fen, moves, rating, url, style, int(g.get('dusunme_saniyesi', {}).get(str(n), 7)))
     d = os.path.join(ROOT, 'build', pid); os.makedirs(d, exist_ok=True)
     out = os.path.abspath(out); os.makedirs(out, exist_ok=True)
     pj, pg = os.path.join(d, 'puzzle.json'), os.path.join(d, 'page.html')
@@ -45,14 +47,14 @@ def make(pid, fen, moves, rating, url='', out='out', stills=None, name=None):
 if __name__ == '__main__':
     a = argparse.ArgumentParser(description='Havuzdan: --id X | elle: --id X --fen .. --moves .. --rating ..')
     a.add_argument('--id', required=True)
-    for k in ('fen', 'moves', 'rating', 'stills', 'name'): a.add_argument('--' + k)
+    for k in ('fen', 'moves', 'rating', 'stills', 'name', 'style'): a.add_argument('--' + k)
     a.add_argument('--out', default='out'); o = a.parse_args()
     if not o.fen:
         sys.path.insert(0, os.path.join(ROOT, 'tools')); import pool
         r = next((r for r in pool.rows() if r['id'] == o.id), None)
         if not r: raise SystemExit('Havuzda yok: ' + o.id)
         o.fen, o.moves, o.rating = r['fen'], r['moves'], r['rating']
-    try: make(o.id, o.fen, o.moves, o.rating, out=o.out, stills=o.stills, name=o.name)
+    try: make(o.id, o.fen, o.moves, o.rating, out=o.out, stills=o.stills, name=o.name, style=o.style)
     except (Exception, SystemExit) as e:
         if os.environ.get('GITHUB_ACTIONS'):      # xeta sebebi Actions sehifesinde aciq gorunsun
             print('::error::' + f'{type(e).__name__}: {e}'.replace('%', '%25').replace('\r', '').replace('\n', '%0A')[:900], flush=True)
