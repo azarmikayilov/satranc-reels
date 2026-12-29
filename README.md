@@ -1,6 +1,6 @@
 # Şahmat tapmacası videoları
 
-Hər gün 3 ədəd türkcə, 3D şahmat videosu (1080x1920, səsli) hazırlayır. Kompüterin açıq olması lazım deyil, hər şey GitHub Actions-da işləyir.
+Hər gün 3 ədəd türkcə, 2.5D (və ya 3D) şahmat videosu (1080x1920, səsli) hazırlayır. Kompüterin açıq olması lazım deyil, hər şey GitHub Actions-da işləyir.
 
 ## Quraşdırma (bir dəfə)
 
@@ -20,9 +20,11 @@ Hər gün 3 ədəd türkcə, 3D şahmat videosu (1080x1920, səsli) hazırlayır
 |---|---|
 | Gündə neçə video | `.github/workflows/gundelik.yml`, `inputs.eded \|\| '3'` |
 | Saat | həmin fayl, `cron` (UTC ilə; Bakı vaxtından 4 saat geri) |
+| Üslub: `2.5d` və ya `3d` | `config.json`, `gorunum.stil` |
+| Düşünmə vaxtı (gediş sayına görə saniyə) | `config.json`, `gorunum.dusunme_saniyesi` |
 | Zorluq, populyarlıq, gediş sayı, mat nisbəti | `config.json`. Sonra `data/puzzles.csv` faylını sil, yenisi seçiləcək |
 | Ekrandakı yazılar | `src/direct.js`, final yazısı `src/prep.py` |
-| Rənglər, işıq, kamera, taşlar | `src/scene.js`, `src/pieces.js` |
+| Rənglər, işıq, kamera, taşlar | `src/scene.js`; daşlar: `src/pieces25.js` (2.5D), `src/pieces.js` (3D) |
 | Səslər | `src/audio.py` |
 | Instagram mətni | `src/make_video.py` |
 
