@@ -1,0 +1,8 @@
+{
+  "aktiv": true,
+  "hesab": "",
+  "saatlar": ["13:00", "19:00", "22:00"],
+  "saat_qursagi": "Asia/Baku",
+  "en_az_ara_deqiqe": 90,
+  "baslangic": "2026-12-30"
+}
