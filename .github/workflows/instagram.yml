@@ -1,0 +1,51 @@
+name: Instagram paylaşımı
+
+on:
+  schedule:
+    - cron: "7,37 5-19 * * *"     # 09:07-23:37 (Bakı) arası yarım saatdan bir yoxlayır; saatlar instagram.json-dadır
+  workflow_dispatch:
+    inputs:
+      emeliyyat:
+        description: Nə edək?
+        type: choice
+        options: [yoxla, paylas, kec]
+        default: yoxla
+      id:
+        description: Tapmaca ID (boş qoysan növbəti video)
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: instagram
+  cancel-in-progress: false
+
+jobs:
+  instagram:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      IG_TOKEN: ${{ secrets.IG_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ github.ref_name }}" }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - name: Vaxtıdırmı?
+        id: plan
+        if: github.event_name == 'schedule'
+        run: python tools/instagram.py plan
+      - name: FFmpeg
+        if: steps.plan.outputs.vaxt == 'beli' || inputs.emeliyyat == 'paylas'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Cədvəl üzrə paylaş
+        if: steps.plan.outputs.vaxt == 'beli'
+        run: python tools/instagram.py paylas
+      - name: Əl ilə
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          EMR: ${{ inputs.emeliyyat }}
+          PID: ${{ inputs.id }}
+        run: python tools/instagram.py "$EMR" "$PID"
